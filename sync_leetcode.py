@@ -534,7 +534,19 @@ def main():
 
     created = updated = skipped = failed = 0
     dirty = False  # did this run write anything into the working tree?
+    seen_problems = set()
     for sub in submissions:
+        # Submissions are newest-first. Only sync the newest submission per
+        # problem+language so older retries cannot overwrite it or create
+        # duplicate commits on every run.
+        key = (sub.get("titleSlug"), (sub.get("lang") or "").lower())
+        if key in seen_problems:
+            skipped += 1
+            continue
+        seen_problems.add(key)
+        if str(sub.get("id")) in synced_ids:
+            skipped += 1
+            continue
         try:
             status, files = process_submission(sub)
             if status in ("created", "updated"):
